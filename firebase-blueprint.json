@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Profil Pengguna Staf",
+      "description": "Data profil akun staf sekolah dan peran akses (RBAC).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["admin", "guru_piket", "wali_kelas", "guru_bk", "pending", "nonaktif"] },
+        "assignedClass": { "type": "string", "maxLength": 40 },
+        "nbm": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "SchoolSettings": {
+      "title": "Pengaturan Sekolah & Ambang SP",
+      "description": "Identitas kop surat resmi SMA Muhammadiyah 1 Sekampung Udik dan konfigurasi ambang batas poin SP.",
+      "type": "object",
+      "properties": {
+        "foundationName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "npsn": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 260 },
+        "website": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "principalNbm": { "type": "string", "maxLength": 40 },
+        "vicePrincipalName": { "type": "string", "maxLength": 120 },
+        "vicePrincipalNbm": { "type": "string", "maxLength": 40 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "sp0Threshold": { "type": "integer" },
+        "sp1Threshold": { "type": "integer" },
+        "sp2Threshold": { "type": "integer" },
+        "sp3Threshold": { "type": "integer" },
+        "lateToViolationCount": { "type": "integer" },
+        "lateViolationPoints": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "foundationName",
+        "schoolName",
+        "npsn",
+        "address",
+        "sp0Threshold",
+        "sp1Threshold",
+        "sp2Threshold",
+        "sp3Threshold",
+        "updatedAt"
+      ]
+    },
+    "Student": {
+      "title": "Data Induk Siswa",
+      "description": "Informasi akademik siswa dan ringkasan poin tanpa kontak pribadi sensitif.",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "nisn": { "type": "string", "maxLength": 30 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "className": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "homeroomTeacher": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["aktif", "lulus", "pindah"] },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "totalViolationPoints": { "type": "integer" },
+        "totalAchievementPoints": { "type": "integer" },
+        "netPoints": { "type": "integer" },
+        "currentSpLevel": { "type": "string", "enum": ["aman", "pembinaan", "sp1", "sp2", "sp3"] },
+        "lateCount": { "type": "integer" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "nis",
+        "fullName",
+        "gender",
+        "className",
+        "status",
+        "totalViolationPoints",
+        "totalAchievementPoints",
+        "netPoints",
+        "currentSpLevel",
+        "lateCount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentGuardianPrivate": {
+      "title": "Kontak Privat Wali Murid",
+      "description": "Data PII kontak orang tua/wali murid yang terisolasi pada subkoleksi privat siswa.",
+      "type": "object",
+      "properties": {
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "parentPhoneAlt": { "type": "string", "maxLength": 30 },
+        "parentAddress": { "type": "string", "maxLength": 300 },
+        "parentOccupation": { "type": "string", "maxLength": 80 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentPhone", "updatedBy", "updatedAt"]
+    },
+    "RuleCatalogItem": {
+      "title": "Butir Tata Tertib & Prestasi",
+      "description": "Katalog aturan pelanggaran dan poin prestasi sekolah.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "type": { "type": "string", "enum": ["pelanggaran", "prestasi"] },
+        "category": { "type": "string", "enum": ["ringan", "sedang", "berat", "akademik", "non_akademik", "akhlak"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 400 },
+        "points": { "type": "integer" },
+        "defaultAction": { "type": "string", "maxLength": 200 },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "category", "title", "points", "isActive", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Incident": {
+      "title": "Catatan Kejadian (Pelanggaran / Prestasi)",
+      "description": "Log kejadian siswa dengan nomor register otomatis dan poin.",
+      "type": "object",
+      "properties": {
+        "registerNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentClass": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "studentNis": { "type": "string", "maxLength": 30 },
+        "ruleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ruleCode": { "type": "string", "maxLength": 20 },
+        "ruleTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["pelanggaran", "prestasi"] },
+        "category": { "type": "string", "enum": ["ringan", "sedang", "berat", "akademik", "non_akademik", "akhlak"] },
+        "points": { "type": "integer" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$", "maxLength": 5 },
+        "location": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "actionTaken": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["tercatat", "dilaporkan", "ditindaklanjuti", "selesai"] },
+        "parentNotifiedAt": { "type": "string", "maxLength": 40 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "registerNumber",
+        "studentId",
+        "studentName",
+        "studentClass",
+        "ruleId",
+        "ruleTitle",
+        "type",
+        "category",
+        "points",
+        "date",
+        "time",
+        "status",
+        "reporterUid",
+        "reporterName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceLog": {
+      "title": "Catatan Keterlambatan & Izin Harian",
+      "description": "Log harian guru piket untuk keterlambatan gerbang dan izin meninggalkan sekolah.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentClass": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "type": { "type": "string", "enum": ["terlambat", "izin_keluar", "izin_pulang", "dispensasi"] },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$", "maxLength": 5 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "returnTime": { "type": "string", "maxLength": 10 },
+        "minutesLate": { "type": "integer" },
+        "autoViolationId": { "type": "string", "maxLength": 128 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "studentClass", "type", "date", "time", "minutesLate", "reporterUid", "reporterName", "createdAt"]
+    },
+    "FollowUp": {
+      "title": "Tindak Lanjut SP & BK",
+      "description": "Antrean surat peringatan otomatis (SP1-SP3), pembinaan, pemanggilan orang tua, dan catatan BK.",
+      "type": "object",
+      "properties": {
+        "letterNumber": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentClass": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "level": { "type": "string", "enum": ["pembinaan", "sp1", "sp2", "sp3"] },
+        "triggerNetPoints": { "type": "integer" },
+        "status": { "type": "string", "enum": ["menunggu", "diproses", "dipanggil", "selesai"] },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "meetingDate": { "type": "string", "maxLength": 20 },
+        "counselingNotes": { "type": "string", "maxLength": 800 },
+        "parentResponse": { "type": "string", "maxLength": 600 },
+        "waSentCount": { "type": "integer" },
+        "lastWaSentAt": { "type": "string", "maxLength": 40 },
+        "letterIssuedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "letterNumber",
+        "studentId",
+        "studentName",
+        "studentClass",
+        "level",
+        "triggerNetPoints",
+        "status",
+        "waSentCount",
+        "letterIssuedDate",
+        "createdBy",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Counter": {
+      "title": "Penghitung Nomor Otomatis",
+      "description": "Penghitung sekuensial untuk nomor register kejadian dan nomor surat peringatan.",
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer" },
+        "yearMonth": { "type": "string", "maxLength": 10 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["count", "yearMonth", "updatedAt"]
+    },
+    "AuditMeta": {
+      "title": "Metadata Sistem",
+      "description": "Penanda status inisialisasi awal sekolah agar proses seeding berjalan satu kali.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededAt": { "type": "string", "format": "date-time" },
+        "seededBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["seeded", "seededAt", "seededBy"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna dan peran RBAC staf sekolah."
+    },
+    "/schoolSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Konfigurasi kop surat resmi sekolah dan ambang batas SP."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data induk siswa dan ringkasan akumulasi poin."
+    },
+    "/students/{studentId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/StudentGuardianPrivate" },
+      "description": "Kontak pribadi orang tua/wali murid yang terisolasi."
+    },
+    "/ruleCatalog/{ruleId}": {
+      "schema": { "$ref": "#/entities/RuleCatalogItem" },
+      "description": "Master butir tata tertib pelanggaran dan prestasi."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/Incident" },
+      "description": "Catatan kejadian pelanggaran dan prestasi siswa."
+    },
+    "/attendanceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AttendanceLog" },
+      "description": "Rekap keterlambatan dan izin harian siswa."
+    },
+    "/followUps/{followUpId}": {
+      "schema": { "$ref": "#/entities/FollowUp" },
+      "description": "Antrean tindak lanjut pembinaan, SP1-SP3, dan BK."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Penghitung nomor register dan surat otomatis."
+    },
+    "/auditMeta/{docId}": {
+      "schema": { "$ref": "#/entities/AuditMeta" },
+      "description": "Penanda status inisialisasi awal katalog tata tertib."
+    }
+  }
+}

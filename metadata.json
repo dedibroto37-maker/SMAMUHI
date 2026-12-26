@@ -1,0 +1,8 @@
+{
+  "name": "Remix SIM-Kesiswaan SMAMUHI",
+  "description": "Aplikasi manajemen kesiswaan, tata tertib, sistem poin pelanggaran \u0026 prestasi, tindak lanjut SP/BK, dan pelaporan orang tua untuk SMA Muhammadiyah 1 Sekampung Udik.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,463 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'smamuhi163@gmail.com';
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && hasUserDoc() && getUserRole() == 'admin');
+    }
+
+    function isActiveStaff() {
+      return isBootstrappedAdmin() || (
+        isVerified() && hasUserDoc() && getUserRole() in ['admin', 'guru_piket', 'wali_kelas', 'guru_bk']
+      );
+    }
+
+    function isCounselorOrAdmin() {
+      return isAdmin() || (isVerified() && hasUserDoc() && getUserRole() in ['guru_bk', 'wali_kelas']);
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'assignedClass', 'nbm', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isOptionalString(data, 'photoURL', 500)
+        && data.role in ['admin', 'guru_piket', 'wali_kelas', 'guru_bk', 'pending', 'nonaktif']
+        && isOptionalString(data, 'assignedClass', 40)
+        && isOptionalString(data, 'nbm', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll([
+          'foundationName', 'schoolName', 'npsn', 'address',
+          'sp0Threshold', 'sp1Threshold', 'sp2Threshold', 'sp3Threshold', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'foundationName', 'schoolName', 'npsn', 'address', 'website', 'phone', 'email',
+          'principalName', 'principalNbm', 'vicePrincipalName', 'vicePrincipalNbm',
+          'academicYear', 'semester',
+          'sp0Threshold', 'sp1Threshold', 'sp2Threshold', 'sp3Threshold',
+          'lateToViolationCount', 'lateViolationPoints', 'updatedAt'
+        ])
+        && data.foundationName is string && data.foundationName.size() >= 2 && data.foundationName.size() <= 140
+        && data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 140
+        && data.npsn is string && data.npsn.size() <= 20
+        && data.address is string && data.address.size() <= 260
+        && isOptionalString(data, 'website', 120)
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'email', 120)
+        && isOptionalString(data, 'principalName', 120)
+        && isOptionalString(data, 'principalNbm', 40)
+        && isOptionalString(data, 'vicePrincipalName', 120)
+        && isOptionalString(data, 'vicePrincipalNbm', 40)
+        && isOptionalString(data, 'academicYear', 30)
+        && (!('semester' in data) || data.semester in ['Ganjil', 'Genap'])
+        && data.sp0Threshold is int && data.sp0Threshold >= 1 && data.sp0Threshold <= 500
+        && data.sp1Threshold is int && data.sp1Threshold >= data.sp0Threshold && data.sp1Threshold <= 500
+        && data.sp2Threshold is int && data.sp2Threshold >= data.sp1Threshold && data.sp2Threshold <= 500
+        && data.sp3Threshold is int && data.sp3Threshold >= data.sp2Threshold && data.sp3Threshold <= 1000
+        && (!('lateToViolationCount' in data) || (data.lateToViolationCount is int && data.lateToViolationCount >= 1 && data.lateToViolationCount <= 20))
+        && (!('lateViolationPoints' in data) || (data.lateViolationPoints is int && data.lateViolationPoints >= 1 && data.lateViolationPoints <= 50))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'nis', 'fullName', 'gender', 'className', 'status',
+          'totalViolationPoints', 'totalAchievementPoints', 'netPoints',
+          'currentSpLevel', 'lateCount', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'nis', 'nisn', 'fullName', 'gender', 'className', 'homeroomTeacher',
+          'status', 'guardianName', 'totalViolationPoints', 'totalAchievementPoints',
+          'netPoints', 'currentSpLevel', 'lateCount', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.nis is string && data.nis.size() >= 1 && data.nis.size() <= 30
+        && isOptionalString(data, 'nisn', 30)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.gender in ['L', 'P']
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 30
+        && isOptionalString(data, 'homeroomTeacher', 120)
+        && data.status in ['aktif', 'lulus', 'pindah']
+        && isOptionalString(data, 'guardianName', 120)
+        && data.totalViolationPoints is int && data.totalViolationPoints >= 0 && data.totalViolationPoints <= 10000
+        && data.totalAchievementPoints is int && data.totalAchievementPoints >= 0 && data.totalAchievementPoints <= 10000
+        && data.netPoints is int && data.netPoints >= 0 && data.netPoints <= 10000
+        && data.currentSpLevel in ['aman', 'pembinaan', 'sp1', 'sp2', 'sp3']
+        && data.lateCount is int && data.lateCount >= 0 && data.lateCount <= 1000
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuardianPrivate(data) {
+      return data.keys().hasAll(['parentPhone', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['parentPhone', 'parentPhoneAlt', 'parentAddress', 'parentOccupation', 'updatedBy', 'updatedAt'])
+        && data.parentPhone is string && data.parentPhone.size() <= 30
+        && isOptionalString(data, 'parentPhoneAlt', 30)
+        && isOptionalString(data, 'parentAddress', 300)
+        && isOptionalString(data, 'parentOccupation', 80)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRuleCatalog(data) {
+      return data.keys().hasAll(['code', 'type', 'category', 'title', 'points', 'isActive', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'type', 'category', 'title', 'description', 'points', 'defaultAction', 'isActive', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 20
+        && data.type in ['pelanggaran', 'prestasi']
+        && data.category in ['ringan', 'sedang', 'berat', 'akademik', 'non_akademik', 'akhlak']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && isOptionalString(data, 'description', 400)
+        && data.points is int && data.points >= 1 && data.points <= 200
+        && isOptionalString(data, 'defaultAction', 200)
+        && data.isActive is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncident(data) {
+      return data.keys().hasAll([
+          'registerNumber', 'studentId', 'studentName', 'studentClass',
+          'ruleId', 'ruleTitle', 'type', 'category', 'points',
+          'date', 'time', 'status', 'reporterUid', 'reporterName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'registerNumber', 'studentId', 'studentName', 'studentClass', 'studentNis',
+          'ruleId', 'ruleCode', 'ruleTitle', 'type', 'category', 'points',
+          'date', 'time', 'location', 'notes', 'actionTaken',
+          'status', 'parentNotifiedAt', 'reporterUid', 'reporterName', 'createdAt', 'updatedAt'
+        ])
+        && data.registerNumber is string && data.registerNumber.size() >= 4 && data.registerNumber.size() <= 40
+        && data.studentId is string && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 30
+        && isOptionalString(data, 'studentNis', 30)
+        && data.ruleId is string && data.ruleId.size() >= 1 && data.ruleId.size() <= 128
+        && isOptionalString(data, 'ruleCode', 20)
+        && data.ruleTitle is string && data.ruleTitle.size() >= 2 && data.ruleTitle.size() <= 160
+        && data.type in ['pelanggaran', 'prestasi']
+        && data.category in ['ringan', 'sedang', 'berat', 'akademik', 'non_akademik', 'akhlak']
+        && data.points is int && data.points >= 1 && data.points <= 200
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string && data.time.matches('^\\d{2}:\\d{2}$')
+        && isOptionalString(data, 'location', 120)
+        && isOptionalString(data, 'notes', 600)
+        && isOptionalString(data, 'actionTaken', 240)
+        && data.status in ['tercatat', 'dilaporkan', 'ditindaklanjuti', 'selesai']
+        && isOptionalString(data, 'parentNotifiedAt', 40)
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceLog(data) {
+      return data.keys().hasAll([
+          'studentId', 'studentName', 'studentClass', 'type', 'date', 'time',
+          'minutesLate', 'reporterUid', 'reporterName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'studentId', 'studentName', 'studentClass', 'type', 'date', 'time',
+          'reason', 'returnTime', 'minutesLate', 'autoViolationId',
+          'reporterUid', 'reporterName', 'createdAt'
+        ])
+        && data.studentId is string && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 30
+        && data.type in ['terlambat', 'izin_keluar', 'izin_pulang', 'dispensasi']
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string && data.time.matches('^\\d{2}:\\d{2}$')
+        && isOptionalString(data, 'reason', 300)
+        && isOptionalString(data, 'returnTime', 10)
+        && data.minutesLate is int && data.minutesLate >= 0 && data.minutesLate <= 600
+        && isOptionalString(data, 'autoViolationId', 128)
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFollowUp(data) {
+      return data.keys().hasAll([
+          'letterNumber', 'studentId', 'studentName', 'studentClass', 'level',
+          'triggerNetPoints', 'status', 'waSentCount', 'letterIssuedDate',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'letterNumber', 'studentId', 'studentName', 'studentClass', 'level',
+          'triggerNetPoints', 'status', 'assignedToName', 'meetingDate',
+          'counselingNotes', 'parentResponse', 'waSentCount', 'lastWaSentAt',
+          'letterIssuedDate', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ])
+        && data.letterNumber is string && data.letterNumber.size() >= 3 && data.letterNumber.size() <= 60
+        && data.studentId is string && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 30
+        && data.level in ['pembinaan', 'sp1', 'sp2', 'sp3']
+        && data.triggerNetPoints is int && data.triggerNetPoints >= 0 && data.triggerNetPoints <= 10000
+        && data.status in ['menunggu', 'diproses', 'dipanggil', 'selesai']
+        && isOptionalString(data, 'assignedToName', 120)
+        && isOptionalString(data, 'meetingDate', 20)
+        && isOptionalString(data, 'counselingNotes', 800)
+        && isOptionalString(data, 'parentResponse', 600)
+        && data.waSentCount is int && data.waSentCount >= 0 && data.waSentCount <= 1000
+        && isOptionalString(data, 'lastWaSentAt', 40)
+        && data.letterIssuedDate is string && data.letterIssuedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['count', 'yearMonth', 'updatedAt'])
+        && data.keys().hasOnly(['count', 'yearMonth', 'updatedAt'])
+        && data.count is int && data.count >= 0 && data.count <= 1000000
+        && data.yearMonth is string && data.yearMonth.size() <= 10
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededAt', 'seededBy'])
+        && data.keys().hasOnly(['seeded', 'seededAt', 'seededBy'])
+        && data.seeded is bool
+        && data.seededAt is timestamp
+        && data.seededBy is string && data.seededBy.size() >= 1 && data.seededBy.size() <= 128;
+    }
+
+    // Users & Roles (PII isolated to owner or admin)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isVerified() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(uid) && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && uid == request.auth.uid && incoming().role == 'admin')
+          || (uid == request.auth.uid && incoming().email == request.auth.token.email && incoming().role == 'pending')
+        );
+      allow update: if isValidUserProfile(incoming()) && isValidId(uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerified() && request.auth.uid == uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'nbm', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // School Settings (Kop Surat & Ambang SP)
+    match /schoolSettings/{settingId} {
+      allow get: if isValidId(settingId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.schoolName is string;
+      allow create: if isValidId(settingId) && isAdmin() && isValidSchoolSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidSchoolSettings(incoming()) && isValidId(settingId) && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Students (No phone/address PII on parent document)
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.status in ['aktif', 'lulus', 'pindah'];
+      allow create: if isValidId(studentId) && isActiveStaff() && isValidStudent(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidStudent(incoming()) && isValidId(studentId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isActiveStaff()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalViolationPoints', 'totalAchievementPoints', 'netPoints',
+              'currentSpLevel', 'lateCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(studentId) && isAdmin();
+
+      // Strict PII Split Subcollection for Guardian Contacts
+      match /private/{docId} {
+        allow get: if isValidId(studentId) && isValidId(docId) && isActiveStaff();
+        allow list: if isValidId(studentId) && isActiveStaff() && resource.data.parentPhone is string;
+        allow create: if isValidId(studentId) && isValidId(docId) && isActiveStaff()
+          && isValidGuardianPrivate(incoming())
+          && incoming().updatedBy == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/students/$(studentId));
+        allow update: if isValidGuardianPrivate(incoming()) && isValidId(studentId) && isValidId(docId)
+          && incoming().updatedBy == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (isActiveStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['parentPhone', 'parentPhoneAlt', 'parentAddress', 'parentOccupation', 'updatedBy', 'updatedAt']))
+          );
+        allow delete: if isValidId(studentId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Rule Catalog (Pelanggaran & Prestasi)
+    match /ruleCatalog/{ruleId} {
+      allow get: if isValidId(ruleId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.type in ['pelanggaran', 'prestasi'];
+      allow create: if isValidId(ruleId) && isAdmin() && isValidRuleCatalog(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidRuleCatalog(incoming()) && isValidId(ruleId) && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    // Incidents (Pelanggaran & Prestasi Logs)
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.type in ['pelanggaran', 'prestasi'];
+      allow create: if isValidId(incidentId) && isActiveStaff() && isValidIncident(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidIncident(incoming()) && isValidId(incidentId)
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isActiveStaff()
+            && existing().status != 'selesai'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'parentNotifiedAt', 'actionTaken', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(incidentId) && (isAdmin() || (isActiveStaff() && existing().reporterUid == request.auth.uid));
+    }
+
+    // Daily Attendance Logs (Terlambat & Izin)
+    match /attendanceLogs/{logId} {
+      allow get: if isValidId(logId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.type in ['terlambat', 'izin_keluar', 'izin_pulang', 'dispensasi'];
+      allow create: if isValidId(logId) && isActiveStaff() && isValidAttendanceLog(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if false;
+      allow delete: if isValidId(logId) && (isAdmin() || (isActiveStaff() && existing().reporterUid == request.auth.uid));
+    }
+
+    // Follow-Ups (SP1-SP3 & BK Counseling Queue)
+    match /followUps/{followUpId} {
+      allow get: if isValidId(followUpId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.level in ['pembinaan', 'sp1', 'sp2', 'sp3'];
+      allow create: if isValidId(followUpId) && isActiveStaff() && isValidFollowUp(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidFollowUp(incoming()) && isValidId(followUpId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isCounselorOrAdmin()
+            && existing().status != 'selesai'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'assignedToName', 'meetingDate', 'counselingNotes',
+              'parentResponse', 'waSentCount', 'lastWaSentAt', 'updatedAt'
+            ])
+          )
+          || (
+            isActiveStaff()
+            && existing().status != 'selesai'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['waSentCount', 'lastWaSentAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(followUpId) && isAdmin();
+    }
+
+    // Sequential Counters
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isActiveStaff();
+      allow list: if false;
+      allow create: if isValidId(counterId) && isActiveStaff() && isValidCounter(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidCounter(incoming()) && isValidId(counterId) && isActiveStaff()
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'yearMonth', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Seed / System Audit Meta
+    match /auditMeta/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if false;
+      allow create: if isValidId(docId) && isAdmin() && isValidAuditMeta(incoming())
+        && incoming().seededAt == request.time;
+      allow update: if isValidAuditMeta(incoming()) && isValidId(docId) && isAdmin()
+        && incoming().seededAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
