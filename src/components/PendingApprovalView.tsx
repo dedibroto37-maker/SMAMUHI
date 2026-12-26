@@ -1,17 +1,20 @@
 import { LogOut, RefreshCw } from 'lucide-react';
+import { resolveSchoolLogo } from '../lib/logo';
 import type { UserProfile } from '../types/kesiswaan';
-import { ADMIN_EMAIL, ROLE_LABELS, SCHOOL_ASSETS } from '../types/kesiswaan';
+import { ADMIN_EMAIL, ROLE_LABELS } from '../types/kesiswaan';
 
 interface PendingApprovalViewProps {
   profile: UserProfile;
   onRefresh: () => void;
   onSignOut: () => void;
+  logoUrl?: string;
 }
 
 export function PendingApprovalView({
   profile,
   onRefresh,
   onSignOut,
+  logoUrl,
 }: PendingApprovalViewProps) {
   const isInactive = profile.role === 'nonaktif';
 
@@ -20,7 +23,7 @@ export function PendingApprovalView({
       <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-8 sm:p-10">
         <div className="flex items-center gap-3 mb-6">
           <img
-            src={SCHOOL_ASSETS.emblem}
+            src={resolveSchoolLogo(logoUrl)}
             alt="SMAMUHI"
             referrerPolicy="no-referrer"
             className="w-11 h-11 object-contain rounded-lg border border-slate-200"

@@ -41,6 +41,11 @@
         "sp3Threshold": { "type": "integer" },
         "lateToViolationCount": { "type": "integer" },
         "lateViolationPoints": { "type": "integer" },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 80000,
+          "pattern": "^(|https://[^\\s]+|/src/assets/[^\\s]+|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email == 'smamuhi163@gmail.com';
+      return isVerified() && request.auth.token.email in ['smamuhi163@gmail.com', 'dedi.broto37@guru.sma.belajar.id'];
     }
 
     function hasUserDoc() {
@@ -82,7 +82,7 @@ service cloud.firestore {
           'principalName', 'principalNbm', 'vicePrincipalName', 'vicePrincipalNbm',
           'academicYear', 'semester',
           'sp0Threshold', 'sp1Threshold', 'sp2Threshold', 'sp3Threshold',
-          'lateToViolationCount', 'lateViolationPoints', 'updatedAt'
+          'lateToViolationCount', 'lateViolationPoints', 'logoUrl', 'updatedAt'
         ])
         && data.foundationName is string && data.foundationName.size() >= 2 && data.foundationName.size() <= 140
         && data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 140
@@ -103,6 +103,7 @@ service cloud.firestore {
         && data.sp3Threshold is int && data.sp3Threshold >= data.sp2Threshold && data.sp3Threshold <= 1000
         && (!('lateToViolationCount' in data) || (data.lateToViolationCount is int && data.lateToViolationCount >= 1 && data.lateToViolationCount <= 20))
         && (!('lateViolationPoints' in data) || (data.lateViolationPoints is int && data.lateViolationPoints >= 1 && data.lateViolationPoints <= 50))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 80000 && data.logoUrl.matches('^(|https://[^\\s]+|/src/assets/[^\\s]+|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$')))
         && data.updatedAt is timestamp;
     }
 

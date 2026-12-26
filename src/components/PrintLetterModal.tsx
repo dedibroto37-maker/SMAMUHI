@@ -1,5 +1,6 @@
 import { Printer, X } from 'lucide-react';
 import { formatDateID } from '../lib/automation';
+import { resolveSchoolLogo } from '../lib/logo';
 import type {
   FollowUp,
   Incident,
@@ -7,7 +8,7 @@ import type {
   Student,
   StudentGuardianPrivate,
 } from '../types/kesiswaan';
-import { SCHOOL_ASSETS, SP_LEVEL_LABELS } from '../types/kesiswaan';
+import { SP_LEVEL_LABELS } from '../types/kesiswaan';
 
 export type PrintLetterPayload =
   | {
@@ -84,7 +85,7 @@ export function PrintLetterModal({
         {/* Kop Surat Resmi */}
         <header className="flex items-center gap-5 pb-4 border-b-[3px] border-double border-slate-900 mb-6">
           <img
-            src={SCHOOL_ASSETS.emblem}
+            src={resolveSchoolLogo(settings.logoUrl)}
             alt="Logo Sekolah"
             referrerPolicy="no-referrer"
             className="w-20 h-20 object-contain shrink-0"

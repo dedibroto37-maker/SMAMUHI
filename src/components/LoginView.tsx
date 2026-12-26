@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { resolveSchoolLogo } from '../lib/logo';
 import { SCHOOL_ASSETS } from '../types/kesiswaan';
 
 interface LoginViewProps {
   onSignIn: () => Promise<void>;
   loading: boolean;
   error: string | null;
+  logoUrl?: string;
 }
 
-export function LoginView({ onSignIn, loading, error }: LoginViewProps) {
+export function LoginView({ onSignIn, loading, error, logoUrl }: LoginViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [emblemFailed, setEmblemFailed] = useState(false);
+  const activeLogo = resolveSchoolLogo(logoUrl);
 
   return (
     <div className="min-h-screen bg-slate-50 grid lg:grid-cols-12 items-stretch">
@@ -48,7 +51,7 @@ export function LoginView({ onSignIn, loading, error }: LoginViewProps) {
             <div className="w-14 h-14 rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
               {!emblemFailed ? (
                 <img
-                  src={SCHOOL_ASSETS.emblem}
+                  src={activeLogo}
                   alt="Lambang SMA Muhammadiyah 1 Sekampung Udik"
                   referrerPolicy="no-referrer"
                   onError={() => setEmblemFailed(true)}

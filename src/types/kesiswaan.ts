@@ -72,6 +72,7 @@ export interface SchoolSettings {
   sp3Threshold: number;
   lateToViolationCount?: number;
   lateViolationPoints?: number;
+  logoUrl?: string;
   updatedAt?: Timestamp;
 }
 
@@ -244,4 +245,8 @@ export const SCHOOL_ASSETS = {
   campusBanner: '/src/assets/images/login_campus_banner_1798243250196.jpg',
 };
 
-export const ADMIN_EMAIL = 'smamuhi163@gmail.com';
+export const ADMIN_EMAIL = 'dedi.broto37@guru.sma.belajar.id';
+export const ADMIN_EMAILS = [
+  'dedi.broto37@guru.sma.belajar.id',
+  'smamuhi163@gmail.com',
+];

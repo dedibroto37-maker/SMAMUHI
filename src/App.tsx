@@ -72,6 +72,12 @@ import {
   OperationType,
   testConnection,
 } from './lib/firebase';
+import {
+  readCachedLogoUrl,
+  resolveSchoolLogo,
+  validateLogoUrl,
+  writeCachedLogoUrl,
+} from './lib/logo';
 import { AttendancePage } from './pages/AttendancePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FollowUpsPage } from './pages/FollowUpsPage';
@@ -97,9 +103,8 @@ import type {
   UserRole,
 } from './types/kesiswaan';
 import {
-  ADMIN_EMAIL,
+  ADMIN_EMAILS,
   ROLE_LABELS,
-  SCHOOL_ASSETS,
 } from './types/kesiswaan';
 
 function makeSafeId(prefix: string): string {
@@ -168,6 +173,7 @@ function SimKesiswaanApp() {
   // Live synced Firestore data
   const [dataLoading, setDataLoading] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [cachedLogoUrl, setCachedLogoUrl] = useState<string>(() => readCachedLogoUrl());
   const [settings, setSettings] = useState<SchoolSettings>({
     ...DEFAULT_SCHOOL_SETTINGS,
   });
@@ -214,11 +220,16 @@ function SimKesiswaanApp() {
   }, []);
 
   const isRootAdminEmail = (u: User | null) =>
-    Boolean(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+    Boolean(
+      u?.emailVerified &&
+        u.email &&
+        ADMIN_EMAILS.includes(u.email.toLowerCase())
+    );
 
   const isActiveStaff =
-    profile !== null &&
-    ['admin', 'guru_piket', 'wali_kelas', 'guru_bk'].includes(profile.role);
+    isRootAdminEmail(firebaseUser) ||
+    (profile !== null &&
+      ['admin', 'guru_piket', 'wali_kelas', 'guru_bk'].includes(profile.role));
 
   const isAdmin =
     isRootAdminEmail(firebaseUser) || profile?.role === 'admin';
@@ -233,12 +244,20 @@ function SimKesiswaanApp() {
 
   // Load or initialize user profile doc
   const syncUserProfile = useCallback(async (user: User) => {
-    const path = `users/${user.uid}`;
     const userRef = doc(db, 'users', user.uid);
     try {
       const snap = await getDoc(userRef);
       if (snap.exists()) {
-        setProfile(snap.data() as UserProfile);
+        const existing = snap.data() as UserProfile;
+        if (isRootAdminEmail(user) && existing.role !== 'admin') {
+          await updateDoc(userRef, {
+            role: 'admin',
+            updatedAt: serverTimestamp(),
+          });
+          setProfile({ ...existing, role: 'admin' });
+        } else {
+          setProfile(existing);
+        }
       } else {
         const defaultRole: UserRole = isRootAdminEmail(user) ? 'admin' : 'pending';
         const newProfile = {
@@ -291,7 +310,10 @@ function SimKesiswaanApp() {
       try {
         const snap = await getDoc(doc(db, 'schoolSettings', 'main'));
         if (snap.exists()) {
-          setSettings(snap.data() as SchoolSettings);
+          const loaded = snap.data() as SchoolSettings;
+          setSettings(loaded);
+          writeCachedLogoUrl(loaded.logoUrl);
+          setCachedLogoUrl((loaded.logoUrl || '').trim());
         } else if (isAdmin) {
           await setDoc(doc(db, 'schoolSettings', 'main'), {
             ...DEFAULT_SCHOOL_SETTINGS,
@@ -1082,12 +1104,24 @@ function SimKesiswaanApp() {
   // Settings & RBAC
   const handleSaveSettings = async (next: Omit<SchoolSettings, 'updatedAt'>) => {
     try {
-      await setDoc(doc(db, 'schoolSettings', 'main'), {
+      const cleanedLogo = (next.logoUrl || '').trim();
+      const logoCheck = validateLogoUrl(cleanedLogo);
+      if (!logoCheck.valid) {
+        pushToast(logoCheck.error || 'Format logo tidak valid.', 'error');
+        return;
+      }
+      const payload: Omit<SchoolSettings, 'updatedAt'> = {
         ...next,
+        logoUrl: cleanedLogo,
+      };
+      await setDoc(doc(db, 'schoolSettings', 'main'), {
+        ...payload,
         updatedAt: serverTimestamp(),
       });
-      setSettings(next);
-      pushToast('Pengaturan kop surat dan ambang SP berhasil disimpan.');
+      setSettings(payload);
+      writeCachedLogoUrl(cleanedLogo);
+      setCachedLogoUrl(cleanedLogo);
+      pushToast('Pengaturan kop surat, logo, dan ambang SP berhasil disimpan.');
     } catch (err) {
       pushToast(formatReadableError(err), 'error');
     }
@@ -1112,6 +1146,8 @@ function SimKesiswaanApp() {
     setLogModalOpen(true);
   };
 
+  const activeSchoolLogo = resolveSchoolLogo(settings.logoUrl || cachedLogoUrl);
+
   // Render Gates
   if (!authReady) {
     return (
@@ -1127,6 +1163,7 @@ function SimKesiswaanApp() {
         onSignIn={handleSignIn}
         loading={loginLoading}
         error={authError}
+        logoUrl={activeSchoolLogo}
       />
     );
   }
@@ -1156,6 +1193,7 @@ function SimKesiswaanApp() {
         profile={profile}
         onRefresh={() => void syncUserProfile(firebaseUser)}
         onSignOut={() => void handleSignOut()}
+        logoUrl={activeSchoolLogo}
       />
     );
   }
@@ -1169,7 +1207,7 @@ function SimKesiswaanApp() {
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         <div className="px-5 py-5 border-b border-slate-200 flex items-center gap-3">
           <img
-            src={SCHOOL_ASSETS.emblem}
+            src={activeSchoolLogo}
             alt="Logo SMAMUHI"
             referrerPolicy="no-referrer"
             className="w-10 h-10 object-contain rounded-lg border border-slate-200 shrink-0"
@@ -1240,7 +1278,7 @@ function SimKesiswaanApp() {
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img
-                  src={SCHOOL_ASSETS.emblem}
+                  src={activeSchoolLogo}
                   alt="Logo"
                   referrerPolicy="no-referrer"
                   className="w-8 h-8 object-contain rounded border border-slate-200"
